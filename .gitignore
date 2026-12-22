@@ -1,0 +1,19 @@
+node_modules/
+dist/
+src-tauri/target/
+.DS_Store
+*.log
+
+# Environment / secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Local user data
+data/
+.local/
+*.local
+*.sqlite
+*.sqlite3
+*.db

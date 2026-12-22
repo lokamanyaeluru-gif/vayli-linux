@@ -1,0 +1,207 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --vayli-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --vayli-smooth: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+  color-scheme: dark;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display",
+    "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Prevent WebKit2GTK on Linux from painting bright GTK light widget backgrounds */
+button,
+select,
+input,
+textarea {
+  -webkit-appearance: none;
+  appearance: none;
+  color-scheme: dark;
+}
+
+select option {
+  background-color: #14161c;
+  color: #f4f4f5;
+}
+
+input[type="range"] {
+  -webkit-appearance: auto;
+  appearance: auto;
+}
+
+.vayli-morph {
+  transition:
+    width 300ms var(--vayli-spring),
+    height 300ms var(--vayli-spring),
+    border-radius 260ms var(--vayli-smooth),
+    opacity 200ms ease,
+    transform 280ms var(--vayli-spring),
+    box-shadow 240ms ease,
+    background 240ms ease;
+}
+
+.vayli-liquid-glass {
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+}
+
+/* Custom ultra-thin scrollbars inside notch tools */
+.vayli-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+.vayli-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.vayli-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.vayli-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.26);
+  border-radius: 999px;
+}
+.vayli-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.44);
+}
+
+.vayli-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.vayli-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Audio equalizer bars */
+@keyframes vayli-eq {
+  0%, 100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.vayli-eq-bar {
+  transform-origin: bottom;
+  animation: vayli-eq 0.9s ease-in-out infinite;
+}
+
+/* Marquee scrolling */
+@keyframes vayli-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+.vayli-marquee-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: vayli-marquee 12s linear infinite;
+}
+
+/* Smooth tab cross-transition inside expanded notch */
+@keyframes vayli-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.vayli-tab-enter {
+  animation: vayli-tab-in 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Blink animation for notch eyes */
+@keyframes vayli-blink {
+  0%, 93%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+.vayli-eye-blink {
+  transform-origin: center;
+  animation: vayli-blink 4.8s ease-in-out infinite;
+}
+
+/* Flowing SVG perimeter highlight animation for the notch silhouette */
+@keyframes vayli-border-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -1000;
+  }
+}
+.vayli-border-flow {
+  animation-name: vayli-border-flow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Game Mode GPU-memory / shader throttle when gameModeFreeGpu is active */
+[data-vayli-gpu-save="true"] *,
+[data-vayli-gpu-save="true"] *::before,
+[data-vayli-gpu-save="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-play-state: paused !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.settings-nav:is([data-section="live-activities"], [data-section="license"]):not(:first-child) {
+  position: relative;
+  margin-top: 20px;
+}
+.settings-nav:is([data-section="live-activities"], [data-section="license"]):not(:first-child)::before {
+  content: "";
+  position: absolute;
+  inset: -10px 8px auto;
+  height: 1px;
+  background: rgb(255 255 255 / 6%);
+}
+.settings-main {
+  padding: clamp(20px, 5vh, 40px) clamp(24px, 5vw, 58px);
+}
+.settings-main h1 + p {
+  font-size: 17px;
+  color: #a1a1a1;
+}
+.settings-main[data-section="general"] > div {
+  margin-bottom: 0;
+}
+.settings-main[data-section="general"] .settings-row {
+  min-height: 98px;
+}
+.settings-main[data-section="general"] .settings-row button {
+  font-size: 15px;
+}
+@media (min-width: 1024px) {
+  .settings-row {
+    justify-content: flex-start;
+  }
+  .settings-row > :first-child {
+    flex: 0 1 334px;
+  }
+}
