@@ -453,48 +453,51 @@ pub fn detect_wallpaper_tint() -> Option<String> {
         return None;
     }
 
-    let home = dirs::home_dir()?;
-    let candidates = [
-        home.join(".local/state/omarchy/current/theme/colors.toml"),
-        home.join(".config/omarchy/current/theme/colors.toml"),
-        home.join(".config/omarchy/themed/colors.toml"),
-    ];
-    for p in &candidates {
-        if let Ok(content) = fs::read_to_string(p) {
-            if let Some(hex) = parse_omarchy_accent_color(&content) {
-                return Some(hex);
+    #[cfg(not(target_os = "windows"))]
+    {
+        let home = dirs::home_dir()?;
+        let candidates = [
+            home.join(".local/state/omarchy/current/theme/colors.toml"),
+            home.join(".config/omarchy/current/theme/colors.toml"),
+            home.join(".config/omarchy/themed/colors.toml"),
+        ];
+        for p in &candidates {
+            if let Ok(content) = fs::read_to_string(p) {
+                if let Some(hex) = parse_omarchy_accent_color(&content) {
+                    return Some(hex);
+                }
             }
         }
-    }
 
-    // Fallback: sample dominant pixel color from active wallpaper via ImageMagick
-    let bg_paths = [
-        home.join(".local/state/omarchy/current/background"),
-        home.join(".config/omarchy/current/background"),
-    ];
-    for bg in &bg_paths {
-        if bg.exists() {
-            if let Ok(out) = std::process::Command::new("magick")
-                .args([
-                    bg.to_string_lossy().as_ref(),
-                    "-resize",
-                    "1x1!",
-                    "-format",
-                    "%[hex:u.p{0,0}]",
-                    "info:",
-                ])
-                .output()
-            {
-                if out.status.success() {
-                    let s = String::from_utf8_lossy(&out.stdout);
-                    if let Some(hex) = normalize_hex_color(&s) {
-                        return Some(hex);
+        // Fallback: sample dominant pixel color from active wallpaper via ImageMagick
+        let bg_paths = [
+            home.join(".local/state/omarchy/current/background"),
+            home.join(".config/omarchy/current/background"),
+        ];
+        for bg in &bg_paths {
+            if bg.exists() {
+                if let Ok(out) = std::process::Command::new("magick")
+                    .args([
+                        bg.to_string_lossy().as_ref(),
+                        "-resize",
+                        "1x1!",
+                        "-format",
+                        "%[hex:u.p{0,0}]",
+                        "info:",
+                    ])
+                    .output()
+                {
+                    if out.status.success() {
+                        let s = String::from_utf8_lossy(&out.stdout);
+                        if let Some(hex) = normalize_hex_color(&s) {
+                            return Some(hex);
+                        }
                     }
                 }
             }
         }
+        None
     }
-    None
 }
 
 pub fn parse_fx_rates_json(raw: &str) -> Result<HashMap<String, f64>, String> {

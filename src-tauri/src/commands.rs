@@ -293,6 +293,7 @@ pub fn screen_time_icons(state: State<'_, AppState>) -> std::collections::HashMa
     }
     #[cfg(not(target_os = "linux"))]
     {
+        let _ = state;
         std::collections::HashMap::new()
     }
 }
@@ -632,6 +633,10 @@ pub fn send_os_notification(title: String, body: String) -> Result<(), String> {
         let _ = std::process::Command::new("notify-send")
             .args([&title, &body])
             .spawn();
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (title, body);
     }
     Ok(())
 }
