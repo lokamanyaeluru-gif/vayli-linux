@@ -8,6 +8,9 @@ pub mod linux_wayland;
 #[cfg(target_os = "windows")]
 pub mod windows;
 
+// Cross-platform unit-tested helpers for the Windows backend & border config.
+pub mod windows_helpers;
+
 // Always compile windows_stub so cross-platform trait compliance is verified on Linux too.
 #[allow(dead_code)]
 pub mod windows_stub;

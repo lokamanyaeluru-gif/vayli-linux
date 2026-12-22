@@ -27,6 +27,8 @@ import type {
   ClipboardRetention,
   ClockStyle,
   EyeStyle,
+  NotchBorderMode,
+  NotchBorderSpeed,
   NotchStyle,
   NotchVisibility,
   ShadowLevel,
@@ -1047,6 +1049,84 @@ export const SettingsWindow: React.FC = () => {
             </Panel>
 
             <Panel title="Surface">
+              <Row
+                title="Animated color border"
+                desc="Smooth glowing gradient stroke around the notch silhouette (pauses during Game Mode GPU save)"
+                right={
+                  <Toggle
+                    checked={settings.notchBorderAnimation}
+                    onChange={(v) => updateSettings({ notchBorderAnimation: v })}
+                  />
+                }
+              />
+              {settings.notchBorderAnimation && (
+                <>
+                  <Row
+                    title="Border color mode"
+                    right={
+                      <Segmented
+                        value={settings.notchBorderMode}
+                        onChange={(v) =>
+                          updateSettings({
+                            notchBorderMode: v as NotchBorderMode,
+                          })
+                        }
+                        options={[
+                          { value: "theme", label: "Theme" },
+                          { value: "wallpaper", label: "Wallpaper" },
+                          { value: "rgb", label: "RGB" },
+                        ]}
+                      />
+                    }
+                  />
+                  <Row
+                    title="Animation speed"
+                    right={
+                      <Segmented
+                        value={settings.notchBorderSpeed}
+                        onChange={(v) =>
+                          updateSettings({
+                            notchBorderSpeed: v as NotchBorderSpeed,
+                          })
+                        }
+                        options={[
+                          { value: "slow", label: "Slow" },
+                          { value: "normal", label: "Normal" },
+                          { value: "fast", label: "Fast" },
+                        ]}
+                      />
+                    }
+                  />
+                  <Row
+                    title="Border intensity"
+                    right={
+                      <div className="flex items-center gap-2 w-44">
+                        <input
+                          type="range"
+                          min={25}
+                          max={100}
+                          value={Math.round(
+                            (settings.notchBorderIntensity ?? 0.85) * 100
+                          )}
+                          onChange={(e) =>
+                            updateSettings({
+                              notchBorderIntensity:
+                                Number(e.target.value) / 100,
+                            })
+                          }
+                          className="w-full accent-sky-400"
+                        />
+                        <span className="text-xs font-mono tabular-nums w-10 text-right">
+                          {Math.round(
+                            (settings.notchBorderIntensity ?? 0.85) * 100
+                          )}
+                          %
+                        </span>
+                      </div>
+                    }
+                  />
+                </>
+              )}
               <Row
                 title="Outline"
                 right={

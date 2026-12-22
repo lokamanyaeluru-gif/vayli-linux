@@ -616,6 +616,12 @@ pub fn open_network_settings() -> Result<(), String> {
             }
         }
     }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", "ms-settings:network-wifi"])
+            .spawn();
+    }
     Ok(())
 }
 

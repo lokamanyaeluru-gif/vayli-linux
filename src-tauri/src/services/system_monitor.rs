@@ -117,7 +117,26 @@ impl SystemMonitorService {
     }
 
     pub fn probe_battery() -> BatteryInfo {
-        let ps_dir = Path::new("/sys/class/power_supply");
+        #[cfg(target_os = "windows")]
+        {
+            use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+            unsafe {
+                let mut status = SYSTEM_POWER_STATUS::default();
+                if GetSystemPowerStatus(&mut status).is_ok() {
+                    return crate::platform::windows_helpers::map_win32_battery_status(
+                        status.ACLineStatus,
+                        status.BatteryFlag,
+                        status.BatteryLifePercent,
+                        status.BatteryLifeTime,
+                    );
+                }
+            }
+            return BatteryInfo::default();
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            let ps_dir = Path::new("/sys/class/power_supply");
         let Ok(entries) = fs::read_dir(ps_dir) else {
             return BatteryInfo::default();
         };
@@ -175,10 +194,32 @@ impl SystemMonitorService {
         }
 
         BatteryInfo::default()
+        }
     }
 
     pub fn probe_network() -> NetworkInfo {
-        // Check active Wi-Fi via nmcli (bounded timeout)
+        #[cfg(target_os = "windows")]
+        {
+            if let Some(out) = run_cmd_timeout("netsh", &["wlan", "show", "interfaces"], 1500) {
+                if out.status.success() {
+                    let text = String::from_utf8_lossy(&out.stdout);
+                    let parsed = crate::platform::windows_helpers::parse_netsh_wifi_output(&text);
+                    if parsed.connected {
+                        return parsed;
+                    }
+                }
+            }
+            return NetworkInfo {
+                connected: false,
+                kind: "offline".to_string(),
+                ssid: String::new(),
+                signal_pct: 0,
+            };
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            // Check active Wi-Fi via nmcli (bounded timeout)
         if let Some(out) = run_cmd_timeout("nmcli", &["-t", "-f", "ACTIVE,SSID,SIGNAL", "dev", "wifi"], 1500) {
             if out.status.success() {
                 let text = String::from_utf8_lossy(&out.stdout);
@@ -225,10 +266,18 @@ impl SystemMonitorService {
             ssid: String::new(),
             signal_pct: 0,
         }
+        }
     }
 
     pub fn list_audio_sinks() -> Vec<AudioSink> {
-        let default_sink = run_cmd_timeout("pactl", &["get-default-sink"], 1500)
+        #[cfg(target_os = "windows")]
+        {
+            return crate::platform::windows::volume::WindowsWasapiVolumeBackend::list_audio_sinks();
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            let default_sink = run_cmd_timeout("pactl", &["get-default-sink"], 1500)
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
@@ -279,15 +328,24 @@ impl SystemMonitorService {
             });
         }
         sinks
+        }
     }
 
     pub fn set_default_audio_sink(name: &str) -> Result<(), String> {
-        let out = run_cmd_timeout("pactl", &["set-default-sink", name], 1500)
-            .ok_or_else(|| "pactl set-default-sink timed out".to_string())?;
-        if out.status.success() {
-            Ok(())
-        } else {
-            Err("pactl set-default-sink failed".to_string())
+        #[cfg(target_os = "windows")]
+        {
+            let _ = name;
+            return Err("Switch default Windows audio device in Windows Sound Settings".to_string());
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let out = run_cmd_timeout("pactl", &["set-default-sink", name], 1500)
+                .ok_or_else(|| "pactl set-default-sink timed out".to_string())?;
+            if out.status.success() {
+                Ok(())
+            } else {
+                Err("pactl set-default-sink failed".to_string())
+            }
         }
     }
 

@@ -414,6 +414,45 @@ pub fn parse_omarchy_accent_color(toml_str: &str) -> Option<String> {
 }
 
 pub fn detect_wallpaper_tint() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::core::w;
+        use windows::Win32::System::Registry::{
+            RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+            REG_VALUE_TYPE,
+        };
+        unsafe {
+            let mut hkey = HKEY::default();
+            if RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                w!("Software\\Microsoft\\Windows\\DWM"),
+                0,
+                KEY_READ,
+                &mut hkey,
+            )
+            .is_ok()
+            {
+                let mut val: u32 = 0;
+                let mut val_size = std::mem::size_of::<u32>() as u32;
+                let mut kind = REG_VALUE_TYPE::default();
+                let ok = RegQueryValueExW(
+                    hkey,
+                    w!("AccentColor"),
+                    None,
+                    Some(&mut kind),
+                    Some(&mut val as *mut u32 as *mut u8),
+                    Some(&mut val_size),
+                )
+                .is_ok();
+                let _ = RegCloseKey(hkey);
+                if ok && val != 0 {
+                    return Some(crate::platform::windows_helpers::dwm_abgr_to_hex(val));
+                }
+            }
+        }
+        return None;
+    }
+
     let home = dirs::home_dir()?;
     let candidates = [
         home.join(".local/state/omarchy/current/theme/colors.toml"),

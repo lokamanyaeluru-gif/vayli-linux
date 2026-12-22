@@ -1,6 +1,7 @@
 use tauri::{AppHandle, Emitter};
 
 pub const IPC_SOCKET_PATH: &str = "/tmp/vayli-linux.sock";
+pub const WINDOWS_IPC_ADDR: &str = "127.0.0.1:47621";
 
 /// Checks whether an existing Vayli instance is already listening on the IPC socket.
 #[cfg(unix)]
@@ -17,9 +18,9 @@ pub fn cleanup_ipc_socket() {
 #[cfg(not(unix))]
 pub fn cleanup_ipc_socket() {}
 
-/// Starts a lightweight Unix domain socket at `/tmp/vayli-linux.sock` on Linux
-/// so Hyprland keybindings (`hl.bind("SUPER + N", ...)`) or CLI helpers can
-/// instantly toggle/expand/collapse Vayli or push a custom Live Activity banner.
+/// Starts a lightweight Unix domain socket on Linux (or localhost loopback TCP
+/// listener on Windows) so global hotkeys or CLI helpers can instantly toggle,
+/// expand, collapse, open Settings, or push a custom Live Activity banner.
 pub fn start_ipc_listener(app: AppHandle) {
     #[cfg(unix)]
     {
@@ -54,7 +55,33 @@ pub fn start_ipc_listener(app: AppHandle) {
             }
         });
     }
-    #[cfg(not(unix))]
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::io::{AsyncBufReadExt, BufReader};
+        use tokio::net::TcpListener;
+
+        tauri::async_runtime::spawn(async move {
+            let Ok(listener) = TcpListener::bind(WINDOWS_IPC_ADDR).await else {
+                return;
+            };
+            loop {
+                if let Ok((stream, _)) = listener.accept().await {
+                    let app_clone = app.clone();
+                    tokio::spawn(async move {
+                        let mut reader = BufReader::new(stream);
+                        let mut line = String::new();
+                        if reader.read_line(&mut line).await.is_ok() {
+                            let cmd = line.trim();
+                            if !cmd.is_empty() {
+                                let _ = app_clone.emit("vayli-ipc-command", cmd);
+                            }
+                        }
+                    });
+                }
+            }
+        });
+    }
+    #[cfg(not(any(unix, target_os = "windows")))]
     {
         let _ = app;
     }

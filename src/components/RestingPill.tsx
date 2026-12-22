@@ -12,6 +12,10 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useVayli } from "../context/VayliContext";
+import {
+  getAnimatedBorderPalette,
+  getBorderDurationSecs,
+} from "../lib/borderGradient";
 import type {
   CountdownTimer,
   MediaState,
@@ -293,6 +297,18 @@ export const RestingPill: React.FC<RestingPillProps> = ({
           ? `drop-shadow(0 5px 10px ${settings.tintOutlineFromWallpaper && wallpaperTint ? `${wallpaperTint}33` : "rgba(0,0,0,0.70)"})`
           : `drop-shadow(0 2px 6px rgba(0,0,0,0.52))`;
 
+  const borderIntensity = Math.max(
+    0.25,
+    Math.min(1, settings.notchBorderIntensity ?? 0.85)
+  );
+  const borderPalette = getAnimatedBorderPalette(
+    settings.notchBorderMode,
+    themeSpec,
+    wallpaperTint
+  );
+  const borderDurSecs = getBorderDurationSecs(settings.notchBorderSpeed);
+  const showAnimatedBorder = Boolean(settings.notchBorderAnimation);
+
   // Line Style
   if (settings.notchStyle === "line") {
     const lineExpanded = hovered || Boolean(toast);
@@ -307,8 +323,14 @@ export const RestingPill: React.FC<RestingPillProps> = ({
           height: lineExpanded ? 28 : 7,
           borderRadius: lineExpanded ? "0 0 12px 12px" : "0 0 999px 999px",
           background: themeSpec.shellBg,
-          border: borderStyle,
+          border: showAnimatedBorder
+            ? `${Math.max(1, settings.outlineWidth)}px solid ${borderPalette.stops[0]}`
+            : borderStyle,
           borderTop: "none",
+          boxShadow:
+            showAnimatedBorder && !gpuSavingActive
+              ? `0 2px 10px ${borderPalette.glowColor}55`
+              : undefined,
           opacity: settings.closedOpacity,
           color: themeSpec.textPrimary,
         }}
@@ -335,8 +357,12 @@ export const RestingPill: React.FC<RestingPillProps> = ({
         ) : (
           <div className="w-full flex items-center justify-center gap-1.5">
             <span
-              className="h-[2.5px] w-10 rounded-full opacity-80"
-              style={{ background: themeSpec.accent }}
+              className="h-[2.5px] w-14 rounded-full opacity-90"
+              style={{
+                background: showAnimatedBorder
+                  ? `linear-gradient(90deg, ${borderPalette.stops[0]}, ${borderPalette.stops[1]}, ${borderPalette.stops[2]})`
+                  : themeSpec.accent,
+              }}
             />
           </div>
         )}
@@ -368,6 +394,13 @@ export const RestingPill: React.FC<RestingPillProps> = ({
   const notchRimPath = `M${earR + 0.5} ${bottom}
     a${rimR} ${rimR} 0 0 0 ${rimR} ${rimR} H${right - botR}
     a${rimR} ${rimR} 0 0 0 ${rimR} ${-rimR}`;
+  // Mathematically exact open-top continuous outline path (concave ears + sides + bottom corners, open along y=0)
+  const inset = 0.75;
+  const outlineBotR = Math.max(2, botR - inset);
+  const notchOutlinePath = `M${inset} ${inset} A${earR} ${earR} 0 0 1 ${earR + inset} ${earR + inset}
+    V${bottom} A${outlineBotR} ${outlineBotR} 0 0 0 ${earR + botR} ${pillHeight - inset}
+    H${right - botR} A${outlineBotR} ${outlineBotR} 0 0 0 ${right - inset} ${bottom}
+    V${earR + inset} A${earR} ${earR} 0 0 1 ${totalNotchW - inset} ${inset}`;
   const progressPct =
     media.lengthSecs > 0
       ? Math.min(100, (media.positionSecs / media.lengthSecs) * 100)
@@ -386,7 +419,7 @@ export const RestingPill: React.FC<RestingPillProps> = ({
         opacity: settings.closedOpacity,
       }}
     >
-      {/* Unified continuous MacBook/Vayli notch silhouette (pure black, seamless ears, crisp bottom rim) */}
+      {/* Unified continuous MacBook/Vayli notch silhouette (pure black, seamless ears, crisp animated or static rim) */}
       {isNotch && (
         <svg
           width={totalNotchW}
@@ -422,19 +455,130 @@ export const RestingPill: React.FC<RestingPillProps> = ({
                 }
               />
             </linearGradient>
+            {showAnimatedBorder && (
+              <linearGradient
+                id="vayliRestingAnimBorder"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="100%"
+                gradientUnits="objectBoundingBox"
+              >
+                <stop offset="0%" stopColor={borderPalette.stops[0]} />
+                <stop offset="25%" stopColor={borderPalette.stops[1]} />
+                <stop offset="50%" stopColor={borderPalette.stops[2]} />
+                <stop offset="75%" stopColor={borderPalette.stops[3]} />
+                <stop offset="100%" stopColor={borderPalette.stops[4]} />
+                {!gpuSavingActive && (
+                  <animateTransform
+                    attributeName="gradientTransform"
+                    type="rotate"
+                    from="0 0.5 0.5"
+                    to="360 0.5 0.5"
+                    dur={`${borderDurSecs}s`}
+                    repeatCount="indefinite"
+                  />
+                )}
+              </linearGradient>
+            )}
           </defs>
           <path d={notchFillPath} fill={themeSpec.earFill} />
-          {settings.outlineEnabled && (
-            <path
-              d={notchRimPath}
-              fill="none"
-              stroke={
-                themeSpec.isLight ? themeSpec.shellBorder : "url(#vayliBottomRim)"
-              }
-              strokeWidth={Math.max(1, settings.outlineWidth)}
-              strokeLinecap="round"
-            />
+          {showAnimatedBorder ? (
+            <>
+              <path
+                d={notchOutlinePath}
+                fill="none"
+                stroke="url(#vayliRestingAnimBorder)"
+                strokeWidth={Math.max(1.2, settings.outlineWidth) + 2.2}
+                strokeOpacity={borderIntensity * 0.28}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d={notchOutlinePath}
+                fill="none"
+                stroke="url(#vayliRestingAnimBorder)"
+                strokeWidth={Math.max(1.25, settings.outlineWidth)}
+                strokeOpacity={borderIntensity}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {!gpuSavingActive && (
+                <path
+                  d={notchOutlinePath}
+                  pathLength={1000}
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth={Math.max(1.2, settings.outlineWidth)}
+                  strokeOpacity={borderIntensity * 0.45}
+                  strokeDasharray="140 860"
+                  strokeLinecap="round"
+                  className="vayli-border-flow"
+                  style={{ animationDuration: `${borderDurSecs}s` }}
+                />
+              )}
+            </>
+          ) : (
+            settings.outlineEnabled && (
+              <path
+                d={notchRimPath}
+                fill="none"
+                stroke={
+                  themeSpec.isLight ? themeSpec.shellBorder : "url(#vayliBottomRim)"
+                }
+                strokeWidth={Math.max(1, settings.outlineWidth)}
+                strokeLinecap="round"
+              />
+            )
           )}
+        </svg>
+      )}
+
+      {/* Animated SVG border overlay for floating Island style */}
+      {!isNotch && showAnimatedBorder && (
+        <svg
+          width={pillWidth}
+          height={pillHeight}
+          viewBox={`0 0 ${pillWidth} ${pillHeight}`}
+          className="absolute inset-0 pointer-events-none z-20"
+        >
+          <defs>
+            <linearGradient
+              id="vayliIslandAnimBorder"
+              x1="0%"
+              y1="0%"
+              x2="100%"
+              y2="100%"
+              gradientUnits="objectBoundingBox"
+            >
+              <stop offset="0%" stopColor={borderPalette.stops[0]} />
+              <stop offset="25%" stopColor={borderPalette.stops[1]} />
+              <stop offset="50%" stopColor={borderPalette.stops[2]} />
+              <stop offset="75%" stopColor={borderPalette.stops[3]} />
+              <stop offset="100%" stopColor={borderPalette.stops[4]} />
+              {!gpuSavingActive && (
+                <animateTransform
+                  attributeName="gradientTransform"
+                  type="rotate"
+                  from="0 0.5 0.5"
+                  to="360 0.5 0.5"
+                  dur={`${borderDurSecs}s`}
+                  repeatCount="indefinite"
+                />
+              )}
+            </linearGradient>
+          </defs>
+          <rect
+            x={0.75}
+            y={0.75}
+            width={pillWidth - 1.5}
+            height={pillHeight - 1.5}
+            rx={(pillHeight - 1.5) / 2}
+            fill="none"
+            stroke="url(#vayliIslandAnimBorder)"
+            strokeWidth={Math.max(1.25, settings.outlineWidth)}
+            strokeOpacity={borderIntensity}
+          />
         </svg>
       )}
 
@@ -452,7 +596,7 @@ export const RestingPill: React.FC<RestingPillProps> = ({
                 height: pillHeight,
                 borderRadius: "999px",
                 background: themeSpec.shellBg,
-                border: borderStyle,
+                border: showAnimatedBorder ? "none" : borderStyle,
                 boxShadow:
                   settings.shadowLevel === "none"
                     ? "none"

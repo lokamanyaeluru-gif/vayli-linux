@@ -27,6 +27,10 @@ import {
   X,
 } from "lucide-react";
 import { COMFORTABLE_WIDTH, useVayli } from "../context/VayliContext";
+import {
+  getAnimatedBorderPalette,
+  getBorderDurationSecs,
+} from "../lib/borderGradient";
 import { api } from "../lib/tauri";
 import { tr } from "../lib/i18n";
 import { THEME_LIST } from "../lib/themes";
@@ -509,10 +513,29 @@ export const NotchShell: React.FC<NotchShellProps> = ({ renderContent }) => {
           const totalW = bw + earR * 2;
           const useUnifiedSvg = isNotch && settings.theme === "pure-black";
           const right = totalW - earR;
+          const expBottom = bh - botR;
           const expPath = `M0 0 A${earR} ${earR} 0 0 1 ${earR} ${earR}
-            V${bh - botR} a${botR} ${botR} 0 0 0 ${botR} ${botR}
+            V${expBottom} a${botR} ${botR} 0 0 0 ${botR} ${botR}
             H${right - botR} a${botR} ${botR} 0 0 0 ${botR} ${-botR}
             V${earR} A${earR} ${earR} 0 0 1 ${totalW} 0 Z`;
+          // Mathematically exact open-top continuous outline path (concave ears + sides + bottom corners, open at y=0)
+          const inset = 1;
+          const outlineBotR = botR - inset;
+          const expOutlinePath = `M${inset} ${inset} A${earR} ${earR} 0 0 1 ${earR + inset} ${earR + inset}
+            V${expBottom} A${outlineBotR} ${outlineBotR} 0 0 0 ${earR + botR} ${bh - inset}
+            H${right - botR} A${outlineBotR} ${outlineBotR} 0 0 0 ${right - inset} ${expBottom}
+            V${earR + inset} A${earR} ${earR} 0 0 1 ${totalW - inset} ${inset}`;
+          const borderIntensity = Math.max(
+            0.25,
+            Math.min(1, settings.notchBorderIntensity ?? 0.85)
+          );
+          const borderPalette = getAnimatedBorderPalette(
+            settings.notchBorderMode,
+            themeSpec,
+            wallpaperTint
+          );
+          const borderDurSecs = getBorderDurationSecs(settings.notchBorderSpeed);
+          const showAnimatedBorder = Boolean(settings.notchBorderAnimation);
 
           return (
         <div
@@ -533,18 +556,152 @@ export const NotchShell: React.FC<NotchShellProps> = ({ renderContent }) => {
               className="absolute inset-0 pointer-events-none"
               style={{ filter: softEdgeFilter }}
             >
+              {showAnimatedBorder && (
+                <defs>
+                  <linearGradient
+                    id="vayliExpAnimBorder"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="100%"
+                    gradientUnits="objectBoundingBox"
+                  >
+                    <stop offset="0%" stopColor={borderPalette.stops[0]} />
+                    <stop offset="25%" stopColor={borderPalette.stops[1]} />
+                    <stop offset="50%" stopColor={borderPalette.stops[2]} />
+                    <stop offset="75%" stopColor={borderPalette.stops[3]} />
+                    <stop offset="100%" stopColor={borderPalette.stops[4]} />
+                    {!gpuSavingActive && (
+                      <animateTransform
+                        attributeName="gradientTransform"
+                        type="rotate"
+                        from="0 0.5 0.5"
+                        to="360 0.5 0.5"
+                        dur={`${borderDurSecs}s`}
+                        repeatCount="indefinite"
+                      />
+                    )}
+                  </linearGradient>
+                </defs>
+              )}
               <path d={expPath} fill="#000000" />
-              {settings.outlineEnabled && (
-                <path
-                  d={expPath}
+              {showAnimatedBorder ? (
+                <>
+                  <path
+                    d={expOutlinePath}
+                    fill="none"
+                    stroke="url(#vayliExpAnimBorder)"
+                    strokeWidth={Math.max(1.25, settings.outlineWidth) + 2.8}
+                    strokeOpacity={borderIntensity * 0.24}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={expOutlinePath}
+                    fill="none"
+                    stroke="url(#vayliExpAnimBorder)"
+                    strokeWidth={Math.max(1.4, settings.outlineWidth)}
+                    strokeOpacity={borderIntensity}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {!gpuSavingActive && (
+                    <path
+                      d={expOutlinePath}
+                      pathLength={1000}
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth={Math.max(1.25, settings.outlineWidth)}
+                      strokeOpacity={borderIntensity * 0.42}
+                      strokeDasharray="120 880"
+                      strokeLinecap="round"
+                      className="vayli-border-flow"
+                      style={{ animationDuration: `${borderDurSecs}s` }}
+                    />
+                  )}
+                </>
+              ) : (
+                settings.outlineEnabled && (
+                  <path
+                    d={expOutlinePath}
+                    fill="none"
+                    stroke={
+                      settings.tintOutlineFromWallpaper && wallpaperTint
+                        ? `${wallpaperTint}aa`
+                        : "rgba(255,255,255,0.08)"
+                    }
+                    strokeWidth={settings.outlineWidth}
+                    strokeLinecap="round"
+                  />
+                )
+              )}
+            </svg>
+          )}
+
+          {/* Animated SVG border overlay for non-Pure-Black themes & Island style */}
+          {!useUnifiedSvg && showAnimatedBorder && (
+            <svg
+              width={isNotch ? totalW : bw}
+              height={bh}
+              viewBox={`0 0 ${isNotch ? totalW : bw} ${bh}`}
+              className="absolute inset-0 pointer-events-none z-20"
+            >
+              <defs>
+                <linearGradient
+                  id="vayliExpAltAnimBorder"
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="100%"
+                  gradientUnits="objectBoundingBox"
+                >
+                  <stop offset="0%" stopColor={borderPalette.stops[0]} />
+                  <stop offset="25%" stopColor={borderPalette.stops[1]} />
+                  <stop offset="50%" stopColor={borderPalette.stops[2]} />
+                  <stop offset="75%" stopColor={borderPalette.stops[3]} />
+                  <stop offset="100%" stopColor={borderPalette.stops[4]} />
+                  {!gpuSavingActive && (
+                    <animateTransform
+                      attributeName="gradientTransform"
+                      type="rotate"
+                      from="0 0.5 0.5"
+                      to="360 0.5 0.5"
+                      dur={`${borderDurSecs}s`}
+                      repeatCount="indefinite"
+                    />
+                  )}
+                </linearGradient>
+              </defs>
+              {isNotch ? (
+                <>
+                  <path
+                    d={expOutlinePath}
+                    fill="none"
+                    stroke="url(#vayliExpAltAnimBorder)"
+                    strokeWidth={Math.max(1.25, settings.outlineWidth) + 2.4}
+                    strokeOpacity={borderIntensity * 0.22}
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={expOutlinePath}
+                    fill="none"
+                    stroke="url(#vayliExpAltAnimBorder)"
+                    strokeWidth={Math.max(1.4, settings.outlineWidth)}
+                    strokeOpacity={borderIntensity}
+                    strokeLinecap="round"
+                  />
+                </>
+              ) : (
+                <rect
+                  x={1}
+                  y={1}
+                  width={bw - 2}
+                  height={bh - 2}
+                  rx={24}
                   fill="none"
-                  stroke={
-                    settings.tintOutlineFromWallpaper && wallpaperTint
-                      ? `${wallpaperTint}aa`
-                      : "rgba(255,255,255,0.035)"
-                  }
-                  strokeWidth={settings.outlineWidth}
-                  strokeLinecap="round"
+                  stroke="url(#vayliExpAltAnimBorder)"
+                  strokeWidth={Math.max(1.4, settings.outlineWidth)}
+                  strokeOpacity={borderIntensity}
                 />
               )}
             </svg>
@@ -580,8 +737,9 @@ export const NotchShell: React.FC<NotchShellProps> = ({ renderContent }) => {
                     height: bh,
                     borderRadius: isNotch ? `0 0 ${botR}px ${botR}px` : "24px",
                     background: themeSpec.shellBg,
-                    border: borderStyle,
-                    borderTop: isNotch ? "none" : borderStyle,
+                    border: showAnimatedBorder ? "none" : borderStyle,
+                    borderTop:
+                      isNotch || showAnimatedBorder ? "none" : borderStyle,
                     boxShadow: shadowStyle,
                     color: themeSpec.textPrimary,
                   }
